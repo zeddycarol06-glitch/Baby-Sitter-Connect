@@ -72,6 +72,10 @@ export function BookingWizard() {
       childIds: [],
       address: "",
       notes: "",
+      nameOnCard: "",
+      cardNumber: "",
+      expiry: "",
+      cvc: "",
     },
   });
 
@@ -149,10 +153,14 @@ export function BookingWizard() {
         childIds: values.childIds,
         address: values.address,
         notes: values.notes || undefined,
+        nameOnCard: values.nameOnCard,
+        cardNumber: values.cardNumber,
+        expiry: values.expiry,
+        cvc: values.cvc,
       },
       {
         onSuccess: (booking) => {
-          toast.success("Request sent — we'll let you know when the sitter replies");
+          toast.success("Request sent — your commission is held and the agreement is unlocked");
           router.push(`/parent/bookings/${booking.id}?created=1`);
         },
         onError: (error) => setFormError(getErrorMessage(error)),
@@ -172,7 +180,7 @@ export function BookingWizard() {
       <PageHeader
         eyebrow="New booking"
         title="Request trusted care"
-        description="Choose a sitter, share the details, then send your request. You'll only pay once the sitter accepts."
+        description="Choose a sitter, share the details, and add a card. The platform fee and commission are collected with your request — you won't be charged again."
       />
 
       <ol className="mb-6 grid grid-cols-3 gap-2" aria-label="Booking steps">
@@ -505,11 +513,90 @@ export function BookingWizard() {
                     <dd className="text-right font-semibold">
                       {price ? formatMoney(price.total) : "—"}
                       <span className="text-muted-foreground block text-xs font-normal">
-                        Payment due after acceptance
+                        Charged with this request
                       </span>
                     </dd>
                   </div>
                 </dl>
+
+                <div className="space-y-3 rounded-xl border border-border p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-sm font-medium">Payment method</p>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="text-primary h-7 text-xs"
+                      onClick={() => {
+                        form.setValue("nameOnCard", "Alex Morgan", { shouldValidate: true });
+                        form.setValue("cardNumber", "4242 4242 4242 4242", { shouldValidate: true });
+                        form.setValue("expiry", "12/30", { shouldValidate: true });
+                        form.setValue("cvc", "123", { shouldValidate: true });
+                      }}
+                    >
+                      Use test card
+                    </Button>
+                  </div>
+                  <FormField
+                    label="Name on card"
+                    htmlFor="booking-card-name"
+                    error={form.formState.errors.nameOnCard?.message}
+                    required
+                  >
+                    <Input
+                      id="booking-card-name"
+                      autoComplete="cc-name"
+                      aria-invalid={Boolean(form.formState.errors.nameOnCard)}
+                      {...form.register("nameOnCard")}
+                    />
+                  </FormField>
+                  <FormField
+                    label="Card number"
+                    htmlFor="booking-card-number"
+                    error={form.formState.errors.cardNumber?.message}
+                    required
+                  >
+                    <Input
+                      id="booking-card-number"
+                      inputMode="numeric"
+                      autoComplete="cc-number"
+                      placeholder="4242 4242 4242 4242"
+                      aria-invalid={Boolean(form.formState.errors.cardNumber)}
+                      {...form.register("cardNumber")}
+                    />
+                  </FormField>
+                  <div className="grid grid-cols-2 gap-3">
+                    <FormField
+                      label="Expiry"
+                      htmlFor="booking-card-expiry"
+                      error={form.formState.errors.expiry?.message}
+                      required
+                    >
+                      <Input
+                        id="booking-card-expiry"
+                        placeholder="MM/YY"
+                        autoComplete="cc-exp"
+                        aria-invalid={Boolean(form.formState.errors.expiry)}
+                        {...form.register("expiry")}
+                      />
+                    </FormField>
+                    <FormField
+                      label="CVC"
+                      htmlFor="booking-card-cvc"
+                      error={form.formState.errors.cvc?.message}
+                      required
+                    >
+                      <Input
+                        id="booking-card-cvc"
+                        inputMode="numeric"
+                        autoComplete="cc-csc"
+                        placeholder="123"
+                        aria-invalid={Boolean(form.formState.errors.cvc)}
+                        {...form.register("cvc")}
+                      />
+                    </FormField>
+                  </div>
+                </div>
 
                 {form.watch("notes") ? (
                   <div className="rounded-lg bg-muted/60 p-3">
@@ -521,8 +608,10 @@ export function BookingWizard() {
                 ) : null}
 
                 <p className="text-muted-foreground text-xs leading-relaxed">
-                  By sending a request you agree to our cancellation policy: free cancellation up to
-                  24 hours before care begins. The sitter has 24 hours to respond.
+                  By sending a request you authorise the platform fee and commission, and agree to
+                  our cancellation policy: free cancellation up to 24 hours before care begins. The
+                  sitter has 24 hours to respond. Signing the confidentiality agreement and sharing
+                  contact details unlock once the commission is collected.
                 </p>
               </CardContent>
             </Card>
@@ -582,14 +671,19 @@ export function BookingWizard() {
                     <span className="text-muted-foreground">Service fee (8%)</span>
                     <span>{formatMoney(price?.serviceFee ?? 0)}</span>
                   </div>
+                  <div className="flex justify-between gap-3">
+                    <span className="text-muted-foreground">Sitter commission (15%)</span>
+                    <span>{formatMoney(price?.commission ?? 0)}</span>
+                  </div>
                   <Separator />
                   <div className="flex justify-between gap-3 font-semibold">
-                    <span>Total</span>
+                    <span>Total today</span>
                     <span>{formatMoney(price?.total ?? 0)}</span>
                   </div>
                   <p className="text-muted-foreground text-xs leading-relaxed">
-                    You&apos;re not charged yet. Payment is collected after the sitter accepts your
-                    request.
+                    The total includes the service fee. The sitter&apos;s commission is deducted from
+                    their earnings. Both are collected when you send the request — no second charge
+                    after acceptance.
                   </p>
                   {date ? (
                     <p className="text-muted-foreground rounded-lg bg-muted/60 p-2.5 text-xs">

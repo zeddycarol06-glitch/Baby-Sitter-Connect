@@ -14,6 +14,11 @@ const faqs = [
       "You pay the sitter's hourly rate plus an 8% service fee, shown before you confirm. There are no subscriptions and no hidden charges. Payment is collected securely in the app.",
   },
   {
+    question: "When do I get the sitter's contact details?",
+    answer:
+      "Email and phone numbers unlock after the platform fee and commission are collected with your booking request. Both you and the sitter then sign a confidentiality agreement. You can message safely in the app at any time.",
+  },
+  {
     question: "Can I meet a sitter before booking?",
     answer:
       "Yes. Use in-app messaging to ask questions, share routines, or arrange a quick video call. Many families do a short meet-and-greet before their first booking.",

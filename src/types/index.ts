@@ -101,6 +101,20 @@ export interface VerificationDocument {
 
 export type BookingStatus = "pending" | "accepted" | "paid" | "completed" | "cancelled";
 
+export interface ContactDetails {
+  name: string;
+  email: string;
+  phone?: string;
+}
+
+export interface BookingAgreement {
+  version: string;
+  parentName?: string;
+  sitterName?: string;
+  signedByParentAt?: string;
+  signedBySitterAt?: string;
+}
+
 export interface Booking {
   id: string;
   parentId: string;
@@ -125,6 +139,8 @@ export interface Booking {
   createdAt: string;
   updatedAt: string;
   paymentId?: string;
+  commissionCollectedAt?: string;
+  agreement?: BookingAgreement;
   cancellationReason?: string;
   hasReview?: boolean;
 }
@@ -333,6 +349,10 @@ export interface CreateBookingPayload {
   childIds: string[];
   notes?: string;
   address: string;
+  nameOnCard: string;
+  cardNumber: string;
+  expiry: string;
+  cvc: string;
 }
 
 export interface CreatePaymentPayload {

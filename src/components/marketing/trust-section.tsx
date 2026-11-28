@@ -73,8 +73,8 @@ export function TrustSection() {
               Your data stays yours
             </p>
             <p className="text-muted-foreground mt-1.5 text-sm leading-relaxed">
-              Addresses and phone numbers are only shared with a sitter after a booking is accepted.
-              We never sell family data.
+              Addresses and phone numbers unlock only after the platform fee and commission are
+              collected for a booking. We never sell family data.
             </p>
           </div>
 

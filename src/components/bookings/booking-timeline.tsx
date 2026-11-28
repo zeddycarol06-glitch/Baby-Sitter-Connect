@@ -3,9 +3,13 @@ import { cn } from "@/lib/utils";
 import type { Booking, BookingStatus } from "@/types";
 
 const STEPS = [
-  { status: "pending", label: "Request sent", description: "Waiting for the sitter to accept" },
-  { status: "accepted", label: "Accepted", description: "Sitter confirmed — payment due" },
-  { status: "paid", label: "Paid & confirmed", description: "Care is booked and secure" },
+  {
+    status: "pending",
+    label: "Request sent",
+    description: "Commission held — waiting for the sitter",
+  },
+  { status: "accepted", label: "Accepted", description: "Confirm the spot — no second charge" },
+  { status: "paid", label: "Confirmed", description: "Agreement unlocked and care is booked" },
   { status: "completed", label: "Completed", description: "Share a review when you're ready" },
 ] as const satisfies ReadonlyArray<{ status: BookingStatus; label: string; description: string }>;
 

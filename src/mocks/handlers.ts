@@ -2,7 +2,7 @@ import { addDays, format } from "date-fns";
 import { delay, http, HttpResponse } from "msw";
 import { API_URL } from "@/lib/constants";
 import { calculatePrice } from "@/lib/pricing";
-import { hoursBetween, timeToMinutes } from "@/lib/format";
+import { formatMoney, hoursBetween, timeToMinutes } from "@/lib/format";
 import type {
   AdminOverview,
   AdminReportRow,
@@ -432,10 +432,20 @@ export const handlers = [
       childIds: string[];
       notes?: string;
       address?: string;
+      nameOnCard?: string;
+      cardNumber?: string;
+      expiry?: string;
+      cvc?: string;
     }>(request);
 
     if (!body?.sitterId || !body.date || !body.startTime || !body.endTime) {
       return respondError("Please complete all booking details");
+    }
+    if (!body.nameOnCard || !body.expiry || !body.cvc) {
+      return respondError("A payment method is required to send a request");
+    }
+    if (!body.cardNumber || !/^\d{16}$/.test(body.cardNumber.replace(/\s/g, ""))) {
+      return respondError("Enter a valid 16-digit card number");
     }
     const sitter = findSitter(body.sitterId);
     if (!sitter) return respondError("Sitter not found", 404);
@@ -482,14 +492,23 @@ export const handlers = [
       hasReview: false,
     };
 
+    const payment = createPaymentForBooking(booking, "card");
+    booking.commissionCollectedAt = payment.createdAt;
     db.bookings.unshift(booking);
     buildConversationForBooking(booking);
     notify({
       userId: sitter.userId,
       title: `New booking request from ${booking.parentName.split(" ")[0]}`,
-      body: `${booking.childNames.join(" & ")} · ${booking.date} · ${booking.hours} hours`,
+      body: `${booking.childNames.join(" & ")} · ${booking.date} · ${booking.hours} hours. Your agreement is ready to sign.`,
       type: "booking",
       href: "/sitter/requests",
+    });
+    notify({
+      userId: actor.id,
+      title: "Commission collected",
+      body: `Your ${formatMoney(payment.platformFee)} platform fee and commission are held securely. Sign the confidentiality agreement to unlock contact details.`,
+      type: "payment",
+      href: `/parent/bookings/${booking.id}`,
     });
     return HttpResponse.json(booking, { status: 201 });
   }),
@@ -512,13 +531,20 @@ export const handlers = [
       return respondError("This booking does not belong to you", 403);
     }
 
+    if (
+      (body.status === "accepted" || body.status === "paid") &&
+      !booking.commissionCollectedAt
+    ) {
+      return respondError("Platform commission must be collected first", 403);
+    }
+
     touchBooking(booking, body.status);
 
     if (body.status === "accepted") {
       notify({
         userId: booking.parentId,
         title: `${booking.sitterName} accepted your booking`,
-        body: `${booking.date} at ${booking.startTime}. Complete payment to confirm your spot.`,
+        body: `${booking.date} at ${booking.startTime}. Confirm the spot — your commission is already held.`,
         type: "booking",
         href: `/parent/bookings/${booking.id}`,
       });
@@ -552,6 +578,114 @@ export const handlers = [
     }
 
     return HttpResponse.json(booking);
+  }),
+
+  http.post(`${api}/bookings/:id/confirm`, async ({ request, params }) => {
+    await simulateLatency();
+    const actor = getActor(request);
+    const booking = db.bookings.find((item) => item.id === params.id);
+    if (!booking) return respondError("Booking not found", 404);
+    if (actor.role !== "parent" || booking.parentId !== actor.id) {
+      return respondError("Only the parent can confirm this booking", 403);
+    }
+    if (!booking.paymentId || !booking.commissionCollectedAt) {
+      return respondError("Commission has not been collected for this booking", 403);
+    }
+    if (booking.status !== "accepted") {
+      return respondError("The sitter needs to accept the request first", 400);
+    }
+    touchBooking(booking, "paid");
+    notify({
+      userId: booking.sitterUserId,
+      title: "Booking confirmed",
+      body: `${booking.parentName} confirmed ${booking.date}. The agreement is ready to sign.`,
+      type: "booking",
+      href: `/sitter/requests/${booking.id}`,
+    });
+    return HttpResponse.json(booking);
+  }),
+
+  http.post(`${api}/bookings/:id/agreement`, async ({ request, params }) => {
+    await simulateLatency();
+    const actor = getActor(request);
+    const booking = db.bookings.find((item) => item.id === params.id);
+    if (!booking) return respondError("Booking not found", 404);
+
+    const isParent = actor.role === "parent" && booking.parentId === actor.id;
+    const isSitter = actor.role === "sitter" && booking.sitterUserId === actor.id;
+    if (!isParent && !isSitter) {
+      return respondError("Only the parent or sitter on this booking can sign", 403);
+    }
+    if (!booking.commissionCollectedAt) {
+      return respondError("Signing unlocks after the platform commission is collected", 403);
+    }
+
+    const body = await readBody<{ signerName?: string }>(request);
+    const signerName = body?.signerName?.trim();
+    if (!signerName || signerName.length < 2) {
+      return respondError("Type your full name to sign");
+    }
+
+    const agreement = booking.agreement ?? { version: "2026-11" };
+    if (isParent && agreement.signedByParentAt) {
+      return respondError("You have already signed this agreement", 400);
+    }
+    if (isSitter && agreement.signedBySitterAt) {
+      return respondError("You have already signed this agreement", 400);
+    }
+
+    if (isParent) {
+      agreement.parentName = signerName;
+      agreement.signedByParentAt = nowIso();
+    } else {
+      agreement.sitterName = signerName;
+      agreement.signedBySitterAt = nowIso();
+    }
+    booking.agreement = agreement;
+    touchBooking(booking, booking.status);
+
+    if (agreement.signedByParentAt && agreement.signedBySitterAt) {
+      notify({
+        userId: booking.parentId,
+        title: "Agreement fully signed",
+        body: `You and ${booking.sitterName} have both signed the confidentiality agreement.`,
+        type: "system",
+        href: `/parent/bookings/${booking.id}`,
+      });
+      notify({
+        userId: booking.sitterUserId,
+        title: "Agreement fully signed",
+        body: `You and ${booking.parentName} have both signed the confidentiality agreement.`,
+        type: "system",
+        href: `/sitter/requests/${booking.id}`,
+      });
+    }
+
+    return HttpResponse.json(booking);
+  }),
+
+  http.get(`${api}/bookings/:id/contact`, async ({ request, params }) => {
+    await simulateLatency();
+    const actor = getActor(request);
+    const booking = db.bookings.find((item) => item.id === params.id);
+    if (!booking) return respondError("Booking not found", 404);
+
+    const isParent = actor.role === "parent" && booking.parentId === actor.id;
+    const isSitter = actor.role === "sitter" && booking.sitterUserId === actor.id;
+    if (!isParent && !isSitter) {
+      return respondError("You don't have access to this booking", 403);
+    }
+    if (!booking.commissionCollectedAt) {
+      return respondError("Contact details unlock after the commission is collected", 403);
+    }
+
+    const user = db.users.find((item) => item.id === (isParent ? booking.sitterUserId : booking.parentId));
+    if (!user) return respondError("Contact details not found", 404);
+    return HttpResponse.json({
+      name: isParent ? booking.sitterName : booking.parentName,
+      email: user.email,
+      phone: user.phone,
+    });
   }),
 
   // ---------------------------------------------------------------- payments
@@ -590,6 +724,11 @@ export const handlers = [
 
     const existing = db.payments.find((payment) => payment.bookingId === booking.id);
     if (existing && existing.status === "paid") {
+      // Commission was collected when the request was sent — this is confirmation only.
+      if (!booking.commissionCollectedAt) booking.commissionCollectedAt = existing.createdAt;
+      if (booking.status === "accepted") {
+        touchBooking(booking, "paid");
+      }
       return HttpResponse.json({ payment: existing, booking });
     }
 

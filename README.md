@@ -140,13 +140,14 @@ src/
 
 ### Booking lifecycle
 
-1. Parent picks a sitter, date, time, children, and address → booking created as `pending`.
-2. Sitter accepts or declines from their request detail.
-3. Once `accepted`, the parent pays from the booking detail → status `paid`.
-4. Sitter marks the booking `completed` after care.
-5. Parent leaves a 1–5 star review; the sitter can publish one public reply.
+1. Parent picks a sitter, date, time, children, address, and a card → booking is created as `pending` and the 8% service fee plus 15% sitter commission are collected immediately. The booking records `commissionCollectedAt`, so there is no second charge later.
+2. Commission unlocks the confidentiality agreement and the other party's email/phone on the booking detail. Parent and sitter each e-sign; the endpoint rejects signatures before commission is collected.
+3. Sitter accepts or declines from their request detail.
+4. Once `accepted`, the parent confirms the booking from the booking detail → status `paid`. Confirmation uses the payment already collected at request, not a new charge.
+5. Sitter marks the booking `completed` after care.
+6. Parent leaves a 1–5 star review; the sitter can publish one public reply.
 
-Pricing uses the sitter hourly rate × hours, plus an 8% parent service fee. Platform commission (15% default, configurable by admins) is deducted from the sitter subtotal.
+Pricing uses the sitter hourly rate × hours, plus an 8% parent service fee. Platform commission (15% default, configurable by admins) is deducted from the sitter subtotal and held with the request payment. Cancelling refunds the collected commission.
 
 ### Mock data
 
@@ -177,8 +178,8 @@ npm run build
 
 The project is expected to pass all three before merging. For a quick manual smoke test:
 
-1. Sign in as the parent → browse `/search`, open a sitter, create a booking, pay after the sitter accepts.
-2. Sign in as the sitter → accept the request, mark it completed, reply to a review, upload a verification document.
+1. Sign in as the parent → browse `/search`, open a sitter, create a booking with the test card, sign the confidentiality agreement, confirm after the sitter accepts, then leave a review.
+2. Sign in as the sitter → sign the confidentiality agreement, accept the request, mark it completed, reply to a review, upload a verification document. Contact details appear only after commission is collected.
 3. Sign in as the admin → approve the pending document, resolve a dispute, refund a payment, change commission, export a report.
 
 ## License

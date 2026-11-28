@@ -10,12 +10,15 @@ import {
   MapPin,
   MessageSquare,
   ReceiptText,
+  ShieldCheck,
   Star,
   StickyNote,
   Users,
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
+import { BookingAgreementCard } from "@/components/bookings/booking-agreement-card";
+import { BookingContactCard } from "@/components/bookings/booking-contact-card";
 import { BookingTimeline } from "@/components/bookings/booking-timeline";
 import { CancelBookingDialog } from "@/components/bookings/cancel-booking-dialog";
 import { DisputeDialog } from "@/components/bookings/dispute-dialog";
@@ -30,7 +33,13 @@ import { UserAvatar } from "@/components/shared/user-avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { useBooking, useUpdateBookingStatus } from "@/hooks/use-bookings";
+import {
+  useBooking,
+  useConfirmBooking,
+  useUpdateBookingStatus,
+} from "@/hooks/use-bookings";
+import { getErrorMessage } from "@/lib/api/client";
+import { DEFAULT_COMMISSION_RATE } from "@/lib/constants";
 import { formatCurrency, formatDate, formatLongDate, formatMoney, formatTimeRange } from "@/lib/format";
 
 export function BookingDetailView({
@@ -42,7 +51,9 @@ export function BookingDetailView({
 }) {
   const { data: booking, isPending, isError, refetch } = useBooking(bookingId);
   const updateStatus = useUpdateBookingStatus();
+  const confirmBooking = useConfirmBooking();
   const [payOpen, setPayOpen] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [disputeOpen, setDisputeOpen] = useState(false);
@@ -73,9 +84,13 @@ export function BookingDetailView({
   const otherAvatar = isParent ? undefined : booking.parentAvatarUrl;
   const otherHref = isParent ? "/parent/messages" : "/sitter/messages";
 
-  const canAccept = !isParent && booking.status === "pending";
+  const hasCommission = Boolean(booking.commissionCollectedAt);
+  const sitterCommission = Math.round(booking.subtotal * DEFAULT_COMMISSION_RATE * 100) / 100;
+  const canAccept = !isParent && booking.status === "pending" && hasCommission;
   const canComplete = !isParent && booking.status === "paid";
-  const canPay = isParent && booking.status === "accepted";
+  const canConfirm =
+    isParent && booking.status === "accepted" && Boolean(booking.paymentId) && hasCommission;
+  const canPay = isParent && booking.status === "accepted" && !hasCommission;
   const canCancel =
     booking.status === "pending" || booking.status === "accepted";
   const canReview = isParent && booking.status === "completed" && !booking.hasReview;
@@ -103,6 +118,12 @@ export function BookingDetailView({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {canConfirm ? (
+            <Button size="lg" onClick={() => setConfirmOpen(true)}>
+              <ShieldCheck className="size-4" />
+              Confirm booking
+            </Button>
+          ) : null}
           {canPay ? (
             <Button onClick={() => setPayOpen(true)} size="lg">
               Pay {formatMoney(booking.total)}
@@ -114,7 +135,11 @@ export function BookingDetailView({
               onClick={() =>
                 updateStatus.mutate(
                   { id: booking.id, status: "accepted" },
-                  { onSuccess: () => toast.success("Booking accepted") },
+                  {
+                    onSuccess: () =>
+                      toast.success("Booking accepted — the agreement is ready to sign"),
+                    onError: (error) => toast.error(getErrorMessage(error)),
+                  },
                 )
               }
               disabled={updateStatus.isPending}
@@ -229,11 +254,14 @@ export function BookingDetailView({
               </div>
               <p className="text-muted-foreground mt-4 rounded-lg bg-muted/60 p-3 text-xs leading-relaxed">
                 {isParent
-                  ? "Keep communication in the app so our safety team can help if anything comes up."
-                  : "Share arrival updates and care summaries in the app. Parents appreciate the reassurance."}
+                  ? "Use in-app messages for care updates. Email and phone unlock once the commission is collected."
+                  : "Share arrival updates in the app. Email and phone unlock once the commission is collected."}
               </p>
             </CardContent>
           </Card>
+
+          <BookingContactCard booking={booking} perspective={perspective} />
+          <BookingAgreementCard booking={booking} perspective={perspective} />
 
           {isParent && canDispute ? (
             <Card>
@@ -277,17 +305,24 @@ export function BookingDetailView({
                 <span className="text-muted-foreground">Service fee (8%)</span>
                 <span>{formatMoney(booking.serviceFee)}</span>
               </div>
+              <div className="flex justify-between gap-3">
+                <span className="text-muted-foreground">Sitter commission (15%)</span>
+                <span>{formatMoney(sitterCommission)}</span>
+              </div>
               <Separator />
               <div className="flex justify-between gap-3 font-semibold">
-                <span>Total</span>
+                <span>Parent pays</span>
                 <span>{formatMoney(booking.total)}</span>
               </div>
               <p className="text-muted-foreground pt-1 text-xs">
-                {booking.status === "paid" || booking.status === "completed"
-                  ? "Paid securely through BabySitter Connect."
-                  : booking.status === "cancelled"
-                    ? "No charge applies to cancelled bookings."
+                {booking.status === "cancelled"
+                  ? "Commission refunded after cancellation."
+                  : hasCommission
+                    ? "Fee and commission collected with the request — no second charge."
                     : "Payment is collected after the sitter accepts."}
+              </p>
+              <p className="text-muted-foreground text-[11px] leading-relaxed">
+                Commission is deducted from the sitter&apos;s payout, not added to your total.
               </p>
               {canPay ? (
                 <Button className="mt-2 w-full" onClick={() => setPayOpen(true)}>
@@ -337,6 +372,23 @@ export function BookingDetailView({
         open={cancelOpen}
         onOpenChange={setCancelOpen}
         audience={perspective}
+      />
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title="Confirm this booking?"
+        description="Your service fee and commission were collected when you sent the request. Confirming won't charge your card again."
+        confirmLabel="Confirm booking"
+        onConfirm={() => {
+          confirmBooking.mutate(booking.id, {
+            onSuccess: () => {
+              toast.success("Booking confirmed — your sitter has been notified");
+              setConfirmOpen(false);
+            },
+            onError: (error) => toast.error(getErrorMessage(error)),
+          });
+        }}
+        loading={confirmBooking.isPending}
       />
       <ConfirmDialog
         open={completeOpen}

@@ -2,6 +2,7 @@ import { request } from "@/lib/api/client";
 import type {
   Booking,
   BookingStatus,
+  ContactDetails,
   CreateBookingPayload,
   CreatePaymentPayload,
   Paginated,
@@ -48,6 +49,22 @@ export async function payForBooking(
     method: "post",
     data: payload,
   });
+}
+
+export async function confirmBooking(id: string): Promise<Booking> {
+  return request<Booking>({ url: `/bookings/${id}/confirm`, method: "post" });
+}
+
+export async function signBookingAgreement(id: string, signerName: string): Promise<Booking> {
+  return request<Booking>({
+    url: `/bookings/${id}/agreement`,
+    method: "post",
+    data: { signerName },
+  });
+}
+
+export async function getBookingContact(id: string): Promise<ContactDetails> {
+  return request<ContactDetails>({ url: `/bookings/${id}/contact` });
 }
 
 export async function getParentSummary(): Promise<ParentSummary> {

@@ -714,32 +714,33 @@ export const seedBookings: Booking[] = [
   }),
 ];
 
-export const seedPayments: Payment[] = seedBookings
-  .filter((booking) => ["paid", "completed", "cancelled"].includes(booking.status))
-  .map((booking, index) => {
-    const commission = Math.round(booking.subtotal * 0.15 * 100) / 100;
-    return {
-      id: `pay_${1001 + index}`,
-      bookingId: booking.id,
-      parentId: booking.parentId,
-      parentName: booking.parentName,
-      sitterId: booking.sitterId,
-      sitterName: booking.sitterName,
-      amount: booking.total,
-      platformFee: Math.round((booking.serviceFee + commission) * 100) / 100,
-      sitterEarnings: Math.round((booking.subtotal - commission) * 100) / 100,
-      commissionRate: 0.15,
-      status: booking.status === "cancelled" ? "refunded" : "paid",
-      method: "card",
-      last4: ["4242", "1881", "7012", "5566", "9010", "3322"][index % 6],
-      createdAt: booking.createdAt,
-      refundedAt: booking.status === "cancelled" ? isoOffset(-2) : undefined,
-    };
-  });
+export const seedPayments: Payment[] = seedBookings.map((booking, index) => {
+  const commission = Math.round(booking.subtotal * 0.15 * 100) / 100;
+  return {
+    id: `pay_${1001 + index}`,
+    bookingId: booking.id,
+    parentId: booking.parentId,
+    parentName: booking.parentName,
+    sitterId: booking.sitterId,
+    sitterName: booking.sitterName,
+    amount: booking.total,
+    platformFee: Math.round((booking.serviceFee + commission) * 100) / 100,
+    sitterEarnings: Math.round((booking.subtotal - commission) * 100) / 100,
+    commissionRate: 0.15,
+    status: booking.status === "cancelled" ? "refunded" : "paid",
+    method: "card",
+    last4: ["4242", "1881", "7012", "5566", "9010", "3322"][index % 6],
+    createdAt: booking.createdAt,
+    refundedAt: booking.status === "cancelled" ? isoOffset(-2) : undefined,
+  };
+});
 
 seedBookings.forEach((booking) => {
   const payment = seedPayments.find((item) => item.bookingId === booking.id);
-  if (payment) booking.paymentId = payment.id;
+  if (payment) {
+    booking.paymentId = payment.id;
+    booking.commissionCollectedAt = payment.createdAt;
+  }
 });
 
 export const seedReviews: Review[] = [

@@ -2,12 +2,15 @@
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  confirmBooking,
   createBooking,
   getBooking,
+  getBookingContact,
   getBookings,
   getParentPayments,
   payForBooking,
   refundPayment,
+  signBookingAgreement,
   updateBookingStatus,
   type BookingListParams,
 } from "@/lib/api/bookings";
@@ -63,6 +66,42 @@ export function usePayBooking() {
       queryClient.invalidateQueries({ queryKey: ["payments"] });
       queryClient.invalidateQueries({ queryKey: ["notifications"] });
     },
+  });
+}
+
+export function useConfirmBooking() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => confirmBooking(id),
+    onSuccess: (booking) => {
+      queryClient.invalidateQueries({ queryKey: ["bookings"] });
+      queryClient.invalidateQueries({ queryKey: ["booking", booking.id] });
+      queryClient.invalidateQueries({ queryKey: ["parent-summary"] });
+      queryClient.invalidateQueries({ queryKey: ["payments"] });
+      queryClient.invalidateQueries({ queryKey: ["notifications"] });
+    },
+  });
+}
+
+export function useSignBookingAgreement() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, signerName }: { id: string; signerName: string }) =>
+      signBookingAgreement(id, signerName),
+    onSuccess: (booking) => {
+      queryClient.setQueryData(["booking", booking.id], booking);
+      queryClient.invalidateQueries({ queryKey: ["bookings"] });
+      queryClient.invalidateQueries({ queryKey: ["notifications"] });
+    },
+  });
+}
+
+export function useBookingContact(bookingId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["booking-contact", bookingId],
+    queryFn: () => getBookingContact(bookingId),
+    enabled,
+    retry: false,
   });
 }
 

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   ArrowLeft,
@@ -89,10 +89,16 @@ export function BookingWizard() {
     }
   }, [form, profile]);
 
-  const date = form.watch("date");
-  const startTime = form.watch("startTime");
-  const endTime = form.watch("endTime");
-  const selectedChildIds = form.watch("childIds");
+  const date = useWatch({ control: form.control, name: "date" });
+  const startTime = useWatch({ control: form.control, name: "startTime" });
+  const endTime = useWatch({ control: form.control, name: "endTime" });
+  const selectedChildIds = useWatch({
+    control: form.control,
+    name: "childIds",
+    defaultValue: [],
+  });
+  const address = useWatch({ control: form.control, name: "address", defaultValue: "" });
+  const notes = useWatch({ control: form.control, name: "notes", defaultValue: "" });
 
   const sitter = sitterQuery.data;
   const price = sitter ? calculatePrice(sitter.hourlyRate, startTime, endTime) : null;
@@ -501,7 +507,7 @@ export function BookingWizard() {
                       Address
                     </dt>
                     <dd className="max-w-[60%] text-right font-medium">
-                      {form.watch("address") || "—"}
+                      {address || "—"}
                     </dd>
                   </div>
                   <Separator />
@@ -598,12 +604,10 @@ export function BookingWizard() {
                   </div>
                 </div>
 
-                {form.watch("notes") ? (
+                {notes ? (
                   <div className="rounded-lg bg-muted/60 p-3">
                     <p className="text-xs font-medium">Notes</p>
-                    <p className="text-muted-foreground mt-1 text-sm leading-relaxed">
-                      {form.watch("notes")}
-                    </p>
+                    <p className="text-muted-foreground mt-1 text-sm leading-relaxed">{notes}</p>
                   </div>
                 ) : null}
 

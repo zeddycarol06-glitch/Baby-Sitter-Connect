@@ -62,6 +62,8 @@ The sign-in screen also includes one-click demo buttons. New parent/sitter accou
 | `npm run lint` | ESLint across the repo |
 | `npm run lint:fix` | Auto-fix lint issues |
 | `npm run typecheck` | TypeScript without emitting |
+| `npm test` | Run the Vitest suite once |
+| `npm run test:watch` | Run Vitest in watch mode |
 | `npm run format` | Prettier write |
 | `npm run format:check` | Prettier check |
 | `npm run msw:init` | Re-generate the MSW worker in `public/` |
@@ -173,10 +175,11 @@ Useful details while exploring:
 ```bash
 npm run lint
 npm run typecheck
+npm test
 npm run build
 ```
 
-The project is expected to pass all three before merging. For a quick manual smoke test:
+The project is expected to pass all four before merging. Tests cover pricing and commission math, agreement/contact gating, and the agreement and contact cards. For a quick manual smoke test:
 
 1. Sign in as the parent → browse `/search`, open a sitter, create a booking with the test card, sign the confidentiality agreement, confirm after the sitter accepts, then leave a review.
 2. Sign in as the sitter → sign the confidentiality agreement, accept the request, mark it completed, reply to a review, upload a verification document. Contact details appear only after commission is collected.

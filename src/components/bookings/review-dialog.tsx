@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -37,6 +37,7 @@ export function ReviewDialog({
     resolver: zodResolver(reviewSchema),
     defaultValues: { rating: 5, comment: "" },
   });
+  const rating = useWatch({ control: form.control, name: "rating", defaultValue: 5 });
 
   function onSubmit(values: ReviewValues) {
     setFormError(null);
@@ -73,7 +74,7 @@ export function ReviewDialog({
           <div className="space-y-1.5">
             <p className="text-sm font-medium">Your rating</p>
             <StarRatingInput
-              value={form.watch("rating")}
+              value={rating}
               onChange={(value) => form.setValue("rating", value, { shouldValidate: true })}
               error={Boolean(form.formState.errors.rating)}
             />

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   ArrowLeft,
@@ -81,7 +81,28 @@ export function SitterProfileSetup() {
     mode: "onBlur",
   });
 
-  const values = form.watch();
+  const aboutYou = useWatch({ control: form.control, name: "aboutYou", defaultValue: "" });
+  const baseLocation = useWatch({ control: form.control, name: "baseLocation", defaultValue: "" });
+  const certifications = useWatch({
+    control: form.control,
+    name: "certifications",
+    defaultValue: "",
+  });
+  const language = useWatch({ control: form.control, name: "language", defaultValue: "" });
+  const yearsExperience = useWatch({
+    control: form.control,
+    name: "yearsExperience",
+    defaultValue: 0,
+  });
+  const dateOfBirth = useWatch({ control: form.control, name: "dateOfBirth", defaultValue: "" });
+  const values = {
+    aboutYou,
+    baseLocation,
+    certifications,
+    language,
+    yearsExperience,
+    dateOfBirth,
+  };
   const profile = profileQuery.data;
   const displayName = user ? `${user.firstName} ${user.lastName}`.trim() : "Your name";
 

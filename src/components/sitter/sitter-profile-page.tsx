@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { BadgeCheck, Loader2, MapPin, Star, Wallet } from "lucide-react";
@@ -55,6 +55,9 @@ export function SitterProfilePageContent() {
     },
   });
 
+  const languages = useWatch({ control: form.control, name: "languages", defaultValue: [] });
+  const skills = useWatch({ control: form.control, name: "skills", defaultValue: [] });
+
   if (profileQuery.isPending) return <PageSkeleton />;
 
   if (profileQuery.isError || !profileQuery.data) {
@@ -71,8 +74,6 @@ export function SitterProfilePageContent() {
   }
 
   const profile = profileQuery.data;
-  const languages = form.watch("languages");
-  const skills = form.watch("skills");
 
   function toggleLanguage(language: string) {
     const next = languages.includes(language)

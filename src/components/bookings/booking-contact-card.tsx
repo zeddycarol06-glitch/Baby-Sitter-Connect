@@ -3,6 +3,7 @@
 import { AlertCircle, Loader2, Lock, Mail, Phone, ShieldCheck, UserRound } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useBookingContact } from "@/hooks/use-bookings";
+import { canRevealContactDetails } from "@/lib/booking-access";
 import { formatDate } from "@/lib/format";
 import type { Booking } from "@/types";
 
@@ -13,7 +14,7 @@ export function BookingContactCard({
   booking: Booking;
   perspective: "parent" | "sitter";
 }) {
-  const commissionCollected = Boolean(booking.commissionCollectedAt);
+  const commissionCollected = canRevealContactDetails(booking);
   const contact = useBookingContact(booking.id, commissionCollected);
   const otherName = perspective === "parent" ? booking.sitterName : booking.parentName;
 

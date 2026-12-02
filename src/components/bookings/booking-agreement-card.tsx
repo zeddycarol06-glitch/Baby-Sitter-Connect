@@ -29,6 +29,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useSignBookingAgreement } from "@/hooks/use-bookings";
 import { getErrorMessage } from "@/lib/api/client";
+import { getAgreementAccessState } from "@/lib/booking-access";
 import { formatDate } from "@/lib/format";
 import { agreementSignatureSchema, type AgreementSignatureValues } from "@/schemas/booking";
 import type { Booking } from "@/types";
@@ -83,12 +84,13 @@ export function BookingAgreementCard({
   const signAgreement = useSignBookingAgreement();
 
   const isParent = perspective === "parent";
-  const commissionCollected = Boolean(booking.commissionCollectedAt);
+  const agreementState = getAgreementAccessState(booking, perspective);
+  const commissionCollected = agreementState !== "locked";
   const parentSignedAt = booking.agreement?.signedByParentAt;
   const sitterSignedAt = booking.agreement?.signedBySitterAt;
-  const thisSideSigned = isParent ? parentSignedAt : sitterSignedAt;
+  const thisSideSigned = agreementState === "awaiting-other" || agreementState === "signed";
   const otherParty = isParent ? booking.sitterName.split(" ")[0] : booking.parentName.split(" ")[0];
-  const bothSigned = Boolean(parentSignedAt && sitterSignedAt);
+  const bothSigned = agreementState === "signed";
 
   const form = useForm<AgreementSignatureValues>({
     resolver: zodResolver(agreementSignatureSchema),

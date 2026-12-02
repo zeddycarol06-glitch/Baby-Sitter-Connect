@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Clock, Loader2, Mail, Percent, RotateCcw, Save, Wallet } from "lucide-react";
 import { toast } from "sonner";
@@ -55,6 +55,13 @@ export function AdminSettingsPage() {
     },
   });
 
+  const watchedCommission = useWatch({ control: form.control, name: "commissionRate" });
+  const watchedServiceFee = useWatch({ control: form.control, name: "serviceFeeRate" });
+  const watchedPayoutSchedule = useWatch({
+    control: form.control,
+    name: "payoutSchedule",
+  });
+
   if (settingsQuery.isPending) return <PageSkeleton />;
 
   if (settingsQuery.isError || !settingsQuery.data) {
@@ -70,8 +77,6 @@ export function AdminSettingsPage() {
     );
   }
 
-  const watchedCommission = form.watch("commissionRate");
-  const watchedServiceFee = form.watch("serviceFeeRate");
   const exampleRate = 25;
   const exampleHours = 4;
   const exampleSubtotal = exampleRate * exampleHours;
@@ -202,7 +207,7 @@ export function AdminSettingsPage() {
                   required
                 >
                   <Select
-                    value={form.watch("payoutSchedule")}
+                    value={watchedPayoutSchedule}
                     onValueChange={(value) =>
                       form.setValue(
                         "payoutSchedule",

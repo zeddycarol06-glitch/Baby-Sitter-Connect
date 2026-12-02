@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AlertCircle, Baby, Eye, EyeOff, Loader2, Users } from "lucide-react";
 import { toast } from "sonner";
@@ -41,7 +41,12 @@ export function RegisterForm({ defaultRole = "parent" }: { defaultRole?: "parent
     },
   });
 
-  const role = form.watch("role");
+  const role = useWatch({ control: form.control, name: "role" });
+  const acceptTerms = useWatch({
+    control: form.control,
+    name: "acceptTerms",
+    defaultValue: false,
+  });
   const errors = form.formState.errors;
 
   async function onSubmit(values: RegisterValues) {
@@ -202,7 +207,7 @@ export function RegisterForm({ defaultRole = "parent" }: { defaultRole?: "parent
         <div className="flex items-start gap-2.5">
           <Checkbox
             id="acceptTerms"
-            checked={form.watch("acceptTerms")}
+            checked={acceptTerms}
             onCheckedChange={(checked) =>
               form.setValue("acceptTerms", checked === true, { shouldValidate: true })
             }

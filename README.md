@@ -165,6 +165,7 @@ Useful details while exploring:
 ### Conventions
 
 - Server components render shells/marketing pages; interactive data screens are client components using TanStack Query.
+- Live data polls only while the tab is visible: notifications every 10s, booking detail every 15s, and booking lists every 20s. New notifications appear as toasts, update the bell badge, and invalidate the related booking caches.
 - Every query surface handles `isPending`, `isError`, and empty results.
 - Forms use Zod schemas from `src/schemas` and React Hook Form; server errors are surfaced inline.
 - No secrets or API keys are committed. Only `NEXT_PUBLIC_*` variables are used in the browser.
@@ -179,7 +180,7 @@ npm test
 npm run build
 ```
 
-The project is expected to pass all four before merging. Tests cover pricing and commission math, agreement/contact gating, and the agreement and contact cards. For a quick manual smoke test:
+The project is expected to pass all four before merging. Tests cover pricing and commission math, agreement/contact gating, the agreement and contact cards, and notification live helpers. For a quick manual smoke test:
 
 1. Sign in as the parent → browse `/search`, open a sitter, create a booking with the test card, sign the confidentiality agreement, confirm after the sitter accepts, then leave a review.
 2. Sign in as the sitter → sign the confidentiality agreement, accept the request, mark it completed, reply to a review, upload a verification document. Contact details appear only after commission is collected.

@@ -200,13 +200,17 @@ export const handlers = [
       ) {
         return false;
       }
-      if (city && !sitter.city.toLowerCase().includes(city.toLowerCase().split(",")[0])) return false;
+      if (city && !sitter.city.toLowerCase().includes(city.toLowerCase().split(",")[0]))
+        return false;
       if (minRate !== undefined && sitter.hourlyRate < minRate) return false;
       if (maxRate !== undefined && sitter.hourlyRate > maxRate) return false;
       if (minExperience !== undefined && sitter.experienceYears < minExperience) return false;
       if (minRating !== undefined && sitter.rating < minRating) return false;
       if (language && !sitter.languages.includes(language)) return false;
-      if (date && !sitterAvailableOn(sitter.id, date, startTime || undefined, endTime || undefined)) {
+      if (
+        date &&
+        !sitterAvailableOn(sitter.id, date, startTime || undefined, endTime || undefined)
+      ) {
         return false;
       }
       return true;
@@ -304,7 +308,10 @@ export const handlers = [
     return HttpResponse.json({
       upcoming,
       activeChildren: db.children.filter((child) => child.parentId === actor.id).length,
-      unreadMessages: conversations.reduce((sum, conversation) => sum + conversation.unreadCount, 0),
+      unreadMessages: conversations.reduce(
+        (sum, conversation) => sum + conversation.unreadCount,
+        0,
+      ),
       totalSpent,
       recommendedSitters: recommended,
     });
@@ -325,7 +332,9 @@ export const handlers = [
     const profile = currentParent(actor);
     const user = db.users.find((item) => item.id === actor.id);
     if (!profile || !user) return respondError("Profile not found", 404);
-    const body = await readBody<Partial<ParentProfile> & { firstName?: string; lastName?: string; phone?: string }>(request);
+    const body = await readBody<
+      Partial<ParentProfile> & { firstName?: string; lastName?: string; phone?: string }
+    >(request);
     if (!body) return respondError("Invalid profile payload");
     const { firstName, lastName, phone, ...profileFields } = body;
     Object.assign(profile, profileFields);
@@ -460,7 +469,12 @@ export const handlers = [
     );
     const user = db.users.find((item) => item.id === actor.id);
     const parentProfile = currentParent(actor);
-    const price = calculatePrice(sitter.hourlyRate, body.startTime, body.endTime, db.settings.serviceFeeRate);
+    const price = calculatePrice(
+      sitter.hourlyRate,
+      body.startTime,
+      body.endTime,
+      db.settings.serviceFeeRate,
+    );
 
     const booking: Booking = {
       id: nextId("bk"),
@@ -531,10 +545,7 @@ export const handlers = [
       return respondError("This booking does not belong to you", 403);
     }
 
-    if (
-      (body.status === "accepted" || body.status === "paid") &&
-      !booking.commissionCollectedAt
-    ) {
+    if ((body.status === "accepted" || body.status === "paid") && !booking.commissionCollectedAt) {
       return respondError("Platform commission must be collected first", 403);
     }
 
@@ -659,6 +670,22 @@ export const handlers = [
         type: "system",
         href: `/sitter/requests/${booking.id}`,
       });
+    } else if (isParent) {
+      notify({
+        userId: booking.sitterUserId,
+        title: "Parent signed the agreement",
+        body: `${booking.parentName} signed the confidentiality agreement for ${booking.date}. Add your signature to finish.`,
+        type: "system",
+        href: `/sitter/requests/${booking.id}`,
+      });
+    } else {
+      notify({
+        userId: booking.parentId,
+        title: "Sitter signed the agreement",
+        body: `${booking.sitterName} signed the confidentiality agreement for ${booking.date}. Add your signature to finish.`,
+        type: "system",
+        href: `/parent/bookings/${booking.id}`,
+      });
     }
 
     return HttpResponse.json(booking);
@@ -679,7 +706,9 @@ export const handlers = [
       return respondError("Contact details unlock after the commission is collected", 403);
     }
 
-    const user = db.users.find((item) => item.id === (isParent ? booking.sitterUserId : booking.parentId));
+    const user = db.users.find(
+      (item) => item.id === (isParent ? booking.sitterUserId : booking.parentId),
+    );
     if (!user) return respondError("Contact details not found", 404);
     return HttpResponse.json({
       name: isParent ? booking.sitterName : booking.parentName,
@@ -802,8 +831,10 @@ export const handlers = [
     if (!body?.bookingId) return respondError("Booking is required");
     const booking = db.bookings.find((item) => item.id === body.bookingId);
     if (!booking) return respondError("Booking not found", 404);
-    if (booking.parentId !== actor.id) return respondError("You can only review your own bookings", 403);
-    if (booking.status !== "completed") return respondError("You can review completed bookings only");
+    if (booking.parentId !== actor.id)
+      return respondError("You can only review your own bookings", 403);
+    if (booking.status !== "completed")
+      return respondError("You can review completed bookings only");
     if (booking.hasReview) return respondError("You've already reviewed this booking");
     if (!body.rating || body.rating < 1 || body.rating > 5) return respondError("Choose a rating");
     if (!body.comment || body.comment.trim().length < 10) {
@@ -1006,7 +1037,8 @@ export const handlers = [
     document.status = body.status;
     document.reviewedAt = nowIso();
     document.reviewerId = actor.id;
-    if (body.status === "rejected") document.rejectionReason = body.reason || "Document needs to be re-uploaded";
+    if (body.status === "rejected")
+      document.rejectionReason = body.reason || "Document needs to be re-uploaded";
     const sitter = findSitter(document.sitterId);
     if (sitter) {
       recomputeVerification(sitter);
@@ -1039,7 +1071,9 @@ export const handlers = [
   http.post(`${api}/disputes`, async ({ request }) => {
     await simulateLatency();
     const actor = getActor(request);
-    const body = await readBody<{ bookingId: string; reason: string; description: string }>(request);
+    const body = await readBody<{ bookingId: string; reason: string; description: string }>(
+      request,
+    );
     if (!body?.bookingId || !body.reason || !body.description) {
       return respondError("Complete the dispute form");
     }
@@ -1264,13 +1298,18 @@ export const handlers = [
     const page = parseNumber(url.searchParams.get("page"), 1);
     const pageSize = parseNumber(url.searchParams.get("pageSize"), 50);
     let bookings = db.bookings.filter((booking) => {
-      if (q && !`${booking.id} ${booking.parentName} ${booking.sitterName}`.toLowerCase().includes(q)) {
+      if (
+        q &&
+        !`${booking.id} ${booking.parentName} ${booking.sitterName}`.toLowerCase().includes(q)
+      ) {
         return false;
       }
       if (status && booking.status !== status) return false;
       return true;
     });
-    bookings = bookings.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    bookings = bookings.sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    );
     return HttpResponse.json(paginate(bookings, page, pageSize));
   }),
 
@@ -1285,12 +1324,17 @@ export const handlers = [
     const pageSize = parseNumber(url.searchParams.get("pageSize"), 50);
     let payments = db.payments.filter((payment) => {
       if (status && payment.status !== status) return false;
-      if (q && !`${payment.id} ${payment.parentName} ${payment.sitterName}`.toLowerCase().includes(q)) {
+      if (
+        q &&
+        !`${payment.id} ${payment.parentName} ${payment.sitterName}`.toLowerCase().includes(q)
+      ) {
         return false;
       }
       return true;
     });
-    payments = payments.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    payments = payments.sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    );
     return HttpResponse.json(paginate(payments, page, pageSize));
   }),
 
@@ -1300,7 +1344,9 @@ export const handlers = [
     if (actor.role !== "admin") return respondError("Admins only", 403);
     const cities = Array.from(new Set(db.sitters.map((sitter) => sitter.city)));
     const reports: AdminReportRow[] = cities.map((city) => {
-      const sitterIds = db.sitters.filter((sitter) => sitter.city === city).map((sitter) => sitter.id);
+      const sitterIds = db.sitters
+        .filter((sitter) => sitter.city === city)
+        .map((sitter) => sitter.id);
       const bookings = db.bookings.filter((booking) => sitterIds.includes(booking.sitterId));
       const payments = db.payments.filter(
         (payment) => sitterIds.includes(payment.sitterId) && payment.status === "paid",
@@ -1309,13 +1355,12 @@ export const handlers = [
         label: city,
         bookings: bookings.length,
         revenue: Math.round(payments.reduce((sum, payment) => sum + payment.amount, 0) * 100) / 100,
-        commission: Math.round(payments.reduce((sum, payment) => sum + payment.platformFee, 0) * 100) / 100,
+        commission:
+          Math.round(payments.reduce((sum, payment) => sum + payment.platformFee, 0) * 100) / 100,
         cancellations: bookings.filter((booking) => booking.status === "cancelled").length,
       };
     });
-    return HttpResponse.json(
-      reports.sort((a, b) => b.revenue - a.revenue),
-    );
+    return HttpResponse.json(reports.sort((a, b) => b.revenue - a.revenue));
   }),
 
   http.get(`${api}/admin/settings`, async ({ request }) => {
@@ -1331,7 +1376,10 @@ export const handlers = [
     if (actor.role !== "admin") return respondError("Admins only", 403);
     const body = await readBody<Partial<typeof db.settings>>(request);
     if (!body) return respondError("Invalid settings payload");
-    if (body.commissionRate !== undefined && (body.commissionRate < 0 || body.commissionRate > 0.5)) {
+    if (
+      body.commissionRate !== undefined &&
+      (body.commissionRate < 0 || body.commissionRate > 0.5)
+    ) {
       return respondError("Commission must be between 0% and 50%");
     }
     Object.assign(db.settings, body);

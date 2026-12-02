@@ -14,6 +14,11 @@ import {
   updateBookingStatus,
   type BookingListParams,
 } from "@/lib/api/bookings";
+import {
+  BOOKING_DETAIL_POLL_INTERVAL_MS,
+  BOOKING_LIST_POLL_INTERVAL_MS,
+  visiblePollInterval,
+} from "@/lib/polling";
 import type { BookingStatus, CreateBookingPayload, CreatePaymentPayload } from "@/types";
 
 export function useBookings(params?: BookingListParams) {
@@ -21,6 +26,9 @@ export function useBookings(params?: BookingListParams) {
     queryKey: ["bookings", params],
     queryFn: () => getBookings(params),
     placeholderData: keepPreviousData,
+    refetchInterval: () => visiblePollInterval(BOOKING_LIST_POLL_INTERVAL_MS),
+    refetchIntervalInBackground: true,
+    refetchOnWindowFocus: true,
   });
 }
 
@@ -29,21 +37,17 @@ export function useBooking(id: string) {
     queryKey: ["booking", id],
     queryFn: () => getBooking(id),
     enabled: Boolean(id),
+    refetchInterval: () => visiblePollInterval(BOOKING_DETAIL_POLL_INTERVAL_MS),
+    refetchIntervalInBackground: true,
+    refetchOnWindowFocus: true,
   });
 }
 
 export function useUpdateBookingStatus() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({
-      id,
-      status,
-      reason,
-    }: {
-      id: string;
-      status: BookingStatus;
-      reason?: string;
-    }) => updateBookingStatus(id, status, reason),
+    mutationFn: ({ id, status, reason }: { id: string; status: BookingStatus; reason?: string }) =>
+      updateBookingStatus(id, status, reason),
     onSuccess: (booking) => {
       queryClient.invalidateQueries({ queryKey: ["bookings"] });
       queryClient.invalidateQueries({ queryKey: ["booking", booking.id] });

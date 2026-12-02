@@ -6,13 +6,16 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
 } from "@/lib/api/notifications";
+import { NOTIFICATION_POLL_INTERVAL_MS, visiblePollInterval } from "@/lib/polling";
 import type { Notification } from "@/types";
 
 export function useNotifications() {
   return useQuery({
     queryKey: ["notifications"],
     queryFn: getNotifications,
-    refetchInterval: 30_000,
+    refetchInterval: () => visiblePollInterval(NOTIFICATION_POLL_INTERVAL_MS),
+    refetchIntervalInBackground: true,
+    refetchOnWindowFocus: true,
   });
 }
 

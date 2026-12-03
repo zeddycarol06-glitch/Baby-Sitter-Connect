@@ -1,12 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   CalendarDays,
   CheckCircle2,
   Clock,
+  Loader2,
   MapPin,
   MessageSquare,
   ReceiptText,
@@ -36,10 +38,11 @@ import { Separator } from "@/components/ui/separator";
 import {
   useBooking,
   useConfirmBooking,
+  useConfirmBookingCheckout,
   useUpdateBookingStatus,
 } from "@/hooks/use-bookings";
 import { getErrorMessage } from "@/lib/api/client";
-import { DEFAULT_COMMISSION_RATE } from "@/lib/constants";
+import { DEFAULT_COMMISSION_RATE, USE_MOCKS } from "@/lib/constants";
 import { formatCurrency, formatDate, formatLongDate, formatMoney, formatTimeRange } from "@/lib/format";
 
 export function BookingDetailView({
@@ -52,12 +55,40 @@ export function BookingDetailView({
   const { data: booking, isPending, isError, refetch } = useBooking(bookingId);
   const updateStatus = useUpdateBookingStatus();
   const confirmBooking = useConfirmBooking();
+  const confirmCheckout = useConfirmBookingCheckout();
+  const searchParams = useSearchParams();
+  const checkoutStatus = searchParams.get("checkout");
+  const checkoutSessionId = searchParams.get("session_id");
+  const checkoutHandledRef = useRef(false);
   const [payOpen, setPayOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [disputeOpen, setDisputeOpen] = useState(false);
   const [completeOpen, setCompleteOpen] = useState(false);
+
+  useEffect(() => {
+    if (USE_MOCKS || checkoutHandledRef.current || !checkoutStatus) return;
+    checkoutHandledRef.current = true;
+
+    if (checkoutStatus === "success" && checkoutSessionId) {
+      confirmCheckout.mutate(checkoutSessionId, {
+        onSuccess: () => {
+          toast.success("Payment confirmed — your booking is all set");
+          window.history.replaceState(null, "", window.location.pathname);
+        },
+        onError: (error) => toast.error(getErrorMessage(error)),
+      });
+      return;
+    }
+
+    if (checkoutStatus === "cancelled") {
+      toast.info("Checkout cancelled — you can retry payment anytime.");
+    } else if (checkoutStatus === "failed") {
+      toast.error("We couldn't start checkout. Please try again.");
+    }
+    window.history.replaceState(null, "", window.location.pathname);
+  }, [checkoutSessionId, checkoutStatus, confirmCheckout]);
 
   if (isPending) return <PageSkeleton />;
 
@@ -90,11 +121,17 @@ export function BookingDetailView({
   const canComplete = !isParent && booking.status === "paid";
   const canConfirm =
     isParent && booking.status === "accepted" && Boolean(booking.paymentId) && hasCommission;
-  const canPay = isParent && booking.status === "accepted" && !hasCommission;
+  const canPay =
+    isParent &&
+    !hasCommission &&
+    Boolean(booking.paymentId) &&
+    booking.status !== "cancelled" &&
+    (USE_MOCKS || booking.status === "pending" || booking.status === "accepted");
   const canCancel =
     booking.status === "pending" || booking.status === "accepted";
   const canReview = isParent && booking.status === "completed" && !booking.hasReview;
   const canDispute = isParent && (booking.status === "completed" || booking.status === "paid");
+  const isAwaitingPayment = isParent && Boolean(booking.paymentId) && !hasCommission;
 
   return (
     <div>
@@ -170,6 +207,22 @@ export function BookingDetailView({
       </div>
 
       <BookingTimeline booking={booking} />
+
+      {isAwaitingPayment && booking.status !== "cancelled" ? (
+        <div className="mb-6 flex flex-col gap-3 rounded-xl border border-amber-300/60 bg-amber-50 p-4 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+          <p className="flex items-start gap-2">
+            <Clock className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <span>
+              Payment is pending. Finish secure checkout to send this request to{" "}
+              {booking.sitterName.split(" ")[0]} — you won&apos;t be charged twice.
+            </span>
+          </p>
+          <Button size="sm" onClick={() => setPayOpen(true)} disabled={confirmCheckout.isPending}>
+            {confirmCheckout.isPending ? <Loader2 className="size-4 animate-spin" /> : null}
+            Retry payment
+          </Button>
+        </div>
+      ) : null}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_20rem] lg:items-start">
         <div className="space-y-6">
@@ -316,17 +369,21 @@ export function BookingDetailView({
               </div>
               <p className="text-muted-foreground pt-1 text-xs">
                 {booking.status === "cancelled"
-                  ? "Commission refunded after cancellation."
+                  ? "Payment refunded after cancellation."
                   : hasCommission
-                    ? "Fee and commission collected with the request — no second charge."
-                    : "Payment is collected after the sitter accepts."}
+                    ? booking.status === "pending"
+                      ? "Payment received — your sitter still needs to accept the request."
+                      : "Payment received — no further charge."
+                    : USE_MOCKS
+                      ? "Payment is collected after the sitter accepts."
+                      : "Complete secure checkout to send this request to the sitter."}
               </p>
               <p className="text-muted-foreground text-[11px] leading-relaxed">
                 Commission is deducted from the sitter&apos;s payout, not added to your total.
               </p>
               {canPay ? (
                 <Button className="mt-2 w-full" onClick={() => setPayOpen(true)}>
-                  Pay now
+                  {isAwaitingPayment ? "Complete payment" : "Pay now"}
                 </Button>
               ) : null}
             </CardContent>

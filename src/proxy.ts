@@ -8,9 +8,9 @@ const ROLE_PREFIXES = [
   { prefix: "/admin", role: "admin" },
 ] as const;
 
-export default function proxy(request: NextRequest): NextResponse {
+export default async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname, search } = request.nextUrl;
-  const session = decodeSession(request.cookies.get("bs_session")?.value);
+  const session = await decodeSession(request.cookies.get("bs_session")?.value);
 
   if (!session) {
     if (pathname === "/login" || pathname === "/register") {

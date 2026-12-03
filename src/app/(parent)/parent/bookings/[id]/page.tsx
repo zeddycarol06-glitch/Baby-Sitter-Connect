@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import { BookingDetailView } from "@/components/bookings/booking-detail-view";
+import { PageSkeleton } from "@/components/shared/skeletons";
 
 export default async function ParentBookingDetailPage({
   params,
@@ -6,5 +8,9 @@ export default async function ParentBookingDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  return <BookingDetailView bookingId={id} perspective="parent" />;
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <BookingDetailView bookingId={id} perspective="parent" />
+    </Suspense>
+  );
 }

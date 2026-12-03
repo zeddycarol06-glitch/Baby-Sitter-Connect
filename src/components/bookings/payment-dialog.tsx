@@ -16,8 +16,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { usePayBooking } from "@/hooks/use-bookings";
+import { useCreateBookingCheckout, usePayBooking } from "@/hooks/use-bookings";
 import { getErrorMessage } from "@/lib/api/client";
+import { USE_MOCKS } from "@/lib/constants";
 import { formatMoney } from "@/lib/format";
 import { paymentSchema, type PaymentValues } from "@/schemas/booking";
 import type { Booking } from "@/types";
@@ -32,6 +33,7 @@ export function PaymentDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const payBooking = usePayBooking();
+  const startCheckout = useCreateBookingCheckout();
   const [formError, setFormError] = useState<string | null>(null);
   const form = useForm<PaymentValues>({
     resolver: zodResolver(paymentSchema),
@@ -67,18 +69,31 @@ export function PaymentDialog({
     );
   }
 
+  function handleCheckout() {
+    setFormError(null);
+    startCheckout.mutate(booking.id, {
+      onSuccess: ({ url }) => {
+        window.location.assign(url);
+      },
+      onError: (error) => setFormError(getErrorMessage(error)),
+    });
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Pay for this booking</DialogTitle>
+          <DialogTitle>{USE_MOCKS ? "Pay for this booking" : "Continue to secure checkout"}</DialogTitle>
           <DialogDescription>
-            {formatMoney(booking.total)} for {booking.hours} hours with {booking.sitterName}. Your
-            payment is held securely until care is complete.
+            {formatMoney(booking.total)} for {booking.hours} hours with {booking.sitterName}.{" "}
+            {USE_MOCKS
+              ? "Your payment is held securely until care is complete."
+              : "You'll complete payment on Stripe — your card details never touch our servers."}
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
+        {USE_MOCKS ? (
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
           {formError ? (
             <p role="alert" className="text-destructive text-sm">
               {formError}
@@ -164,6 +179,37 @@ export function PaymentDialog({
             </Button>
           </DialogFooter>
         </form>
+        ) : (
+          <div className="space-y-4">
+            {formError ? (
+              <p role="alert" className="text-destructive text-sm">
+                {formError}
+              </p>
+            ) : null}
+
+            <div className="bg-muted/60 flex items-start gap-3 rounded-lg p-3">
+              <Lock className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <p className="text-muted-foreground text-xs leading-relaxed">
+                The platform fee and sitter commission are collected when you pay. Your agreement
+                and contact details unlock right after payment, and the sitter is notified.
+              </p>
+            </div>
+
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+                Cancel
+              </Button>
+              <Button onClick={handleCheckout} disabled={startCheckout.isPending}>
+                {startCheckout.isPending ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <CreditCard className="size-4" />
+                )}
+                Pay {formatMoney(booking.total)}
+              </Button>
+            </DialogFooter>
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );

@@ -3,7 +3,9 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   confirmBooking,
+  confirmBookingCheckout,
   createBooking,
+  createBookingCheckout,
   getBooking,
   getBookingContact,
   getBookings,
@@ -123,6 +125,26 @@ export function useCreateBookingRequest() {
 
 export function useParentPayments() {
   return useQuery({ queryKey: ["payments"], queryFn: getParentPayments });
+}
+
+export function useCreateBookingCheckout() {
+  return useMutation({
+    mutationFn: (bookingId: string) => createBookingCheckout(bookingId),
+  });
+}
+
+export function useConfirmBookingCheckout() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (sessionId: string) => confirmBookingCheckout(sessionId),
+    onSuccess: ({ booking }) => {
+      queryClient.setQueryData(["booking", booking.id], booking);
+      queryClient.invalidateQueries({ queryKey: ["bookings"] });
+      queryClient.invalidateQueries({ queryKey: ["parent-summary"] });
+      queryClient.invalidateQueries({ queryKey: ["payments"] });
+      queryClient.invalidateQueries({ queryKey: ["notifications"] });
+    },
+  });
 }
 
 export function useRefundPayment() {

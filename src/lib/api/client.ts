@@ -16,7 +16,7 @@ client.interceptors.request.use(async (config) => {
     await waitForMocks();
   }
   const user = useAuthStore.getState().user;
-  if (user) {
+  if (USE_MOCKS && user) {
     config.headers.set("x-user-id", user.id);
     config.headers.set("x-user-role", user.role);
     config.headers.set("x-user-email", encodeURIComponent(user.email));

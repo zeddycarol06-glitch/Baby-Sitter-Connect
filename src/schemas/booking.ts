@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { USE_MOCKS } from "@/lib/constants";
 
 export const paymentSchema = z.object({
   nameOnCard: z.string().trim().min(2, "Enter the name on the card"),
@@ -25,11 +26,31 @@ export const bookingRequestSchema = z
     childIds: z.array(z.string()).min(1, "Select at least one child"),
     address: z.string().trim().min(6, "Enter the address where care will happen").max(200),
     notes: z.string().trim().max(600, "Notes must be 600 characters or fewer").optional(),
-    ...paymentSchema.shape,
+    nameOnCard: z.string().trim().optional(),
+    cardNumber: z.string().trim().optional(),
+    expiry: z.string().trim().optional(),
+    cvc: z.string().trim().optional(),
   })
-  .refine((values) => values.startTime < values.endTime, {
-    path: ["endTime"],
-    message: "End time must be after the start time",
+  .superRefine((values, ctx) => {
+    if (values.startTime >= values.endTime) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["endTime"],
+        message: "End time must be after the start time",
+      });
+    }
+
+    if (!USE_MOCKS) return;
+
+    const payment = paymentSchema.safeParse(values);
+    if (payment.success) return;
+    for (const issue of payment.error.issues) {
+      ctx.addIssue({
+        code: "custom",
+        path: issue.path,
+        message: issue.message,
+      });
+    }
   });
 
 export const agreementSignatureSchema = z.object({

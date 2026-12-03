@@ -37,10 +37,11 @@ import {
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
-import { useCreateBookingRequest } from "@/hooks/use-bookings";
+import { useCreateBookingCheckout, useCreateBookingRequest } from "@/hooks/use-bookings";
 import { useChildren, useParentProfile } from "@/hooks/use-parent";
 import { useFeaturedSitters, useSitter } from "@/hooks/use-sitters";
 import { getErrorMessage } from "@/lib/api/client";
+import { USE_MOCKS } from "@/lib/constants";
 import { calculatePrice } from "@/lib/pricing";
 import { formatCurrency, formatDate, formatLongDate, formatMoney, formatTimeRange } from "@/lib/format";
 import { bookingRequestSchema, type BookingRequestValues } from "@/schemas/booking";
@@ -62,6 +63,7 @@ export function BookingWizard() {
   const childrenQuery = useChildren();
   const profileQuery = useParentProfile();
   const createBooking = useCreateBookingRequest();
+  const startCheckout = useCreateBookingCheckout();
 
   const form = useForm<BookingRequestValues>({
     resolver: zodResolver(bookingRequestSchema),
@@ -159,13 +161,31 @@ export function BookingWizard() {
         childIds: values.childIds,
         address: values.address,
         notes: values.notes || undefined,
-        nameOnCard: values.nameOnCard,
-        cardNumber: values.cardNumber,
-        expiry: values.expiry,
-        cvc: values.cvc,
+        ...(USE_MOCKS
+          ? {
+              nameOnCard: values.nameOnCard ?? "",
+              cardNumber: values.cardNumber ?? "",
+              expiry: values.expiry ?? "",
+              cvc: values.cvc ?? "",
+            }
+          : {}),
       },
       {
         onSuccess: (booking) => {
+          if (!USE_MOCKS) {
+            startCheckout.mutate(booking.id, {
+              onSuccess: ({ url }) => {
+                window.location.assign(url);
+              },
+              onError: (error) => {
+                toast.error(
+                  `Booking created, but we couldn't start checkout. ${getErrorMessage(error)}`,
+                );
+                router.push(`/parent/bookings/${booking.id}?checkout=failed`);
+              },
+            });
+            return;
+          }
           toast.success("Request sent — your commission is held and the agreement is unlocked");
           router.push(`/parent/bookings/${booking.id}?created=1`);
         },
@@ -186,7 +206,11 @@ export function BookingWizard() {
       <PageHeader
         eyebrow="New booking"
         title="Request trusted care"
-        description="Choose a sitter, share the details, and add a card. The platform fee and commission are collected with your request — you won't be charged again."
+        description={
+          USE_MOCKS
+            ? "Choose a sitter, share the details, and add a card. The platform fee and commission are collected with your request — you won't be charged again."
+            : "Choose a sitter, share the details, then continue to Stripe's secure checkout. Your card details never touch our servers."
+        }
       />
 
       <ol className="mb-6 grid grid-cols-3 gap-2" aria-label="Booking steps">
@@ -519,7 +543,7 @@ export function BookingWizard() {
                     <dd className="text-right font-semibold">
                       {price ? formatMoney(price.total) : "—"}
                       <span className="text-muted-foreground block text-xs font-normal">
-                        Charged with this request
+                        {USE_MOCKS ? "Charged with this request" : "Collected at secure checkout"}
                       </span>
                     </dd>
                   </div>
@@ -528,80 +552,96 @@ export function BookingWizard() {
                 <div className="space-y-3 rounded-xl border border-border p-4">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-sm font-medium">Payment method</p>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="text-primary h-7 text-xs"
-                      onClick={() => {
-                        form.setValue("nameOnCard", "Alex Morgan", { shouldValidate: true });
-                        form.setValue("cardNumber", "4242 4242 4242 4242", { shouldValidate: true });
-                        form.setValue("expiry", "12/30", { shouldValidate: true });
-                        form.setValue("cvc", "123", { shouldValidate: true });
-                      }}
-                    >
-                      Use test card
-                    </Button>
+                    {USE_MOCKS ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="text-primary h-7 text-xs"
+                        onClick={() => {
+                          form.setValue("nameOnCard", "Alex Morgan", { shouldValidate: true });
+                          form.setValue("cardNumber", "4242 4242 4242 4242", { shouldValidate: true });
+                          form.setValue("expiry", "12/30", { shouldValidate: true });
+                          form.setValue("cvc", "123", { shouldValidate: true });
+                        }}
+                      >
+                        Use test card
+                      </Button>
+                    ) : null}
                   </div>
-                  <FormField
-                    label="Name on card"
-                    htmlFor="booking-card-name"
-                    error={form.formState.errors.nameOnCard?.message}
-                    required
-                  >
-                    <Input
-                      id="booking-card-name"
-                      autoComplete="cc-name"
-                      aria-invalid={Boolean(form.formState.errors.nameOnCard)}
-                      {...form.register("nameOnCard")}
-                    />
-                  </FormField>
-                  <FormField
-                    label="Card number"
-                    htmlFor="booking-card-number"
-                    error={form.formState.errors.cardNumber?.message}
-                    required
-                  >
-                    <Input
-                      id="booking-card-number"
-                      inputMode="numeric"
-                      autoComplete="cc-number"
-                      placeholder="4242 4242 4242 4242"
-                      aria-invalid={Boolean(form.formState.errors.cardNumber)}
-                      {...form.register("cardNumber")}
-                    />
-                  </FormField>
-                  <div className="grid grid-cols-2 gap-3">
-                    <FormField
-                      label="Expiry"
-                      htmlFor="booking-card-expiry"
-                      error={form.formState.errors.expiry?.message}
-                      required
-                    >
-                      <Input
-                        id="booking-card-expiry"
-                        placeholder="MM/YY"
-                        autoComplete="cc-exp"
-                        aria-invalid={Boolean(form.formState.errors.expiry)}
-                        {...form.register("expiry")}
-                      />
-                    </FormField>
-                    <FormField
-                      label="CVC"
-                      htmlFor="booking-card-cvc"
-                      error={form.formState.errors.cvc?.message}
-                      required
-                    >
-                      <Input
-                        id="booking-card-cvc"
-                        inputMode="numeric"
-                        autoComplete="cc-csc"
-                        placeholder="123"
-                        aria-invalid={Boolean(form.formState.errors.cvc)}
-                        {...form.register("cvc")}
-                      />
-                    </FormField>
-                  </div>
+
+                  {USE_MOCKS ? (
+                    <>
+                      <FormField
+                        label="Name on card"
+                        htmlFor="booking-card-name"
+                        error={form.formState.errors.nameOnCard?.message}
+                        required
+                      >
+                        <Input
+                          id="booking-card-name"
+                          autoComplete="cc-name"
+                          aria-invalid={Boolean(form.formState.errors.nameOnCard)}
+                          {...form.register("nameOnCard")}
+                        />
+                      </FormField>
+                      <FormField
+                        label="Card number"
+                        htmlFor="booking-card-number"
+                        error={form.formState.errors.cardNumber?.message}
+                        required
+                      >
+                        <Input
+                          id="booking-card-number"
+                          inputMode="numeric"
+                          autoComplete="cc-number"
+                          placeholder="4242 4242 4242 4242"
+                          aria-invalid={Boolean(form.formState.errors.cardNumber)}
+                          {...form.register("cardNumber")}
+                        />
+                      </FormField>
+                      <div className="grid grid-cols-2 gap-3">
+                        <FormField
+                          label="Expiry"
+                          htmlFor="booking-card-expiry"
+                          error={form.formState.errors.expiry?.message}
+                          required
+                        >
+                          <Input
+                            id="booking-card-expiry"
+                            placeholder="MM/YY"
+                            autoComplete="cc-exp"
+                            aria-invalid={Boolean(form.formState.errors.expiry)}
+                            {...form.register("expiry")}
+                          />
+                        </FormField>
+                        <FormField
+                          label="CVC"
+                          htmlFor="booking-card-cvc"
+                          error={form.formState.errors.cvc?.message}
+                          required
+                        >
+                          <Input
+                            id="booking-card-cvc"
+                            inputMode="numeric"
+                            autoComplete="cc-csc"
+                            placeholder="123"
+                            aria-invalid={Boolean(form.formState.errors.cvc)}
+                            {...form.register("cvc")}
+                          />
+                        </FormField>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="bg-muted/60 flex items-start gap-3 rounded-lg p-3">
+                      <CreditCard className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                      <p className="text-muted-foreground text-xs leading-relaxed">
+                        You&apos;ll enter your card on Stripe&apos;s secure checkout page. The
+                        platform fee and sitter commission are collected when you pay, and the
+                        confidentiality agreement unlocks right after payment.
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 {notes ? (
@@ -631,10 +671,16 @@ export function BookingWizard() {
             </Button>
             <Button
               onClick={goNext}
-              disabled={createBooking.isPending || (step === 1 && children.length === 0)}
+              disabled={
+                createBooking.isPending ||
+                startCheckout.isPending ||
+                (step === 1 && children.length === 0)
+              }
             >
-              {createBooking.isPending ? <Loader2 className="size-4 animate-spin" /> : null}
-              {step === 2 ? "Send request" : "Continue"}
+              {createBooking.isPending || startCheckout.isPending ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : null}
+              {step === 2 ? (USE_MOCKS ? "Send request" : "Continue to checkout") : "Continue"}
               {step === 2 ? null : <ArrowRight className="size-4" />}
             </Button>
           </div>

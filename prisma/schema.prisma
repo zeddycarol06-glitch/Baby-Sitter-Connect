@@ -1,0 +1,365 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  parent
+  sitter
+  admin
+}
+
+enum UserStatus {
+  active
+  suspended
+  pending
+}
+
+enum VerificationStatus {
+  unverified
+  pending
+  verified
+  rejected
+}
+
+enum BookingStatus {
+  pending
+  accepted
+  paid
+  completed
+  cancelled
+}
+
+enum PaymentStatus {
+  pending
+  paid
+  refunded
+  failed
+}
+
+enum PaymentMethod {
+  card
+  bank_transfer
+  wallet
+}
+
+enum PayoutStatus {
+  pending
+  processing
+  paid
+}
+
+enum PayoutSchedule {
+  weekly
+  biweekly
+  monthly
+}
+
+enum NotificationType {
+  booking
+  message
+  payment
+  verification
+  system
+}
+
+model User {
+  id            String     @id @default(cuid())
+  email         String     @unique
+  passwordHash  String?
+  firstName     String
+  lastName      String
+  role          Role       @default(parent)
+  phone         String?
+  location      String?
+  avatarUrl     String?
+  status        UserStatus @default(active)
+  emailVerified Boolean    @default(false)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  lastActiveAt  DateTime   @default(now())
+
+  parentProfile      ParentProfile?
+  sitterProfile      SitterProfile?
+  children           Child[]
+  bookingsAsParent   Booking[]      @relation("ParentBookings")
+  bookingsAsSitter   Booking[]      @relation("SitterBookings")
+  paymentsAsParent   Payment[]      @relation("ParentPayments")
+  reviewsAsParent    Review[]       @relation("ParentReviews")
+  notifications      Notification[]
+  messages           Message[]
+  conversationLinks  ConversationParticipant[]
+
+  @@index([role])
+  @@index([status])
+}
+
+model ParentProfile {
+  id                    String  @id @default(cuid())
+  userId                String  @unique
+  address               String  @default("")
+  city                  String  @default("")
+  state                 String  @default("")
+  zip                   String  @default("")
+  emergencyContactName  String  @default("")
+  emergencyContactPhone String  @default("")
+  bio                   String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Child {
+  id            String   @id @default(cuid())
+  parentId      String
+  firstName     String
+  lastName      String   @default("")
+  dateOfBirth   String
+  allergies     String[] @default([])
+  specialNeeds  String?
+  notes         String?
+  avatarColor   String   @default("bg-rose-200 text-rose-800")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  parent User @relation(fields: [parentId], references: [id], onDelete: Cascade)
+
+  @@index([parentId])
+}
+
+model SitterProfile {
+  id                  String             @id @default(cuid())
+  userId              String             @unique
+  displayName         String
+  headline            String             @default("")
+  bio                 String             @default("")
+  city                String             @default("")
+  state               String             @default("")
+  hourlyRate          Decimal            @db.Decimal(10, 2)
+  currency            String             @default("USD")
+  experienceYears     Int                @default(0)
+  rating              Float              @default(0)
+  reviewCount         Int                @default(0)
+  completedBookings   Int                @default(0)
+  responseTimeHours   Int                @default(24)
+  verified            Boolean            @default(false)
+  verificationStatus  VerificationStatus @default(unverified)
+  languages           String[]           @default([])
+  skills              String[]           @default([])
+  certifications      String[]           @default([])
+  dateOfBirth         String?
+  photoUrl            String             @default("")
+  coverGradient       String             @default("from-teal-500 via-cyan-500 to-sky-500")
+  joinedAt            DateTime           @default(now())
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  availability Availability[]
+  bookings     Booking[]
+  payments     Payment[]
+  payouts      Payout[]
+  reviews      Review[]
+
+  @@index([city])
+  @@index([verified])
+  @@index([hourlyRate])
+}
+
+model Availability {
+  id          String  @id @default(cuid())
+  sitterId    String
+  dayOfWeek   Int
+  startTime   String
+  endTime     String
+  isAvailable Boolean @default(true)
+
+  sitter SitterProfile @relation(fields: [sitterId], references: [id], onDelete: Cascade)
+
+  @@unique([sitterId, dayOfWeek])
+  @@index([sitterId])
+}
+
+model Booking {
+  id                    String        @id @default(cuid())
+  parentId              String
+  parentName            String
+  parentAvatarUrl       String?
+  sitterId              String
+  sitterUserId          String
+  sitterName            String
+  childIds              String[]      @default([])
+  childNames            String[]      @default([])
+  date                  String
+  startTime             String
+  endTime               String
+  hours                 Float
+  notes                 String?
+  status                BookingStatus @default(pending)
+  hourlyRate            Decimal       @db.Decimal(10, 2)
+  subtotal              Decimal       @db.Decimal(10, 2)
+  serviceFee            Decimal       @db.Decimal(10, 2)
+  total                 Decimal       @db.Decimal(10, 2)
+  address               String        @default("")
+  paymentId             String?
+  commissionCollectedAt DateTime?
+  agreementVersion      String        @default("2026-11")
+  agreementParentName   String?
+  agreementSitterName   String?
+  signedByParentAt      DateTime?
+  signedBySitterAt      DateTime?
+  cancellationReason    String?
+  hasReview             Boolean       @default(false)
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  parent    User         @relation("ParentBookings", fields: [parentId], references: [id], onDelete: Cascade)
+  sitter    SitterProfile @relation(fields: [sitterId], references: [id], onDelete: Cascade)
+  sitterUser User        @relation("SitterBookings", fields: [sitterUserId], references: [id], onDelete: Cascade)
+  payment   Payment?
+  reviews   Review[]
+  conversation Conversation?
+
+  @@index([parentId])
+  @@index([sitterId])
+  @@index([sitterUserId])
+  @@index([status])
+  @@index([date])
+}
+
+model Payment {
+  id                    String        @id @default(cuid())
+  bookingId             String        @unique
+  parentId              String
+  parentName            String
+  sitterId              String
+  sitterName            String
+  amount                Decimal       @db.Decimal(10, 2)
+  platformFee           Decimal       @db.Decimal(10, 2)
+  sitterEarnings        Decimal       @db.Decimal(10, 2)
+  commissionRate        Float         @default(0.15)
+  status                PaymentStatus @default(pending)
+  method                PaymentMethod @default(card)
+  last4                 String?
+  stripeSessionId       String?       @unique
+  stripePaymentIntentId String?
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+  paidAt                DateTime?
+  refundedAt            DateTime?
+
+  booking Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  parent  User          @relation("ParentPayments", fields: [parentId], references: [id], onDelete: Cascade)
+  sitter  SitterProfile @relation(fields: [sitterId], references: [id], onDelete: Cascade)
+
+  @@index([parentId])
+  @@index([sitterId])
+  @@index([status])
+}
+
+model Payout {
+  id          String       @id @default(cuid())
+  sitterId    String
+  amount      Decimal      @db.Decimal(10, 2)
+  status      PayoutStatus @default(pending)
+  periodStart String
+  periodEnd   String
+  createdAt   DateTime     @default(now())
+  method      String       @default("bank_transfer")
+  last4       String       @default("")
+
+  sitter SitterProfile @relation(fields: [sitterId], references: [id], onDelete: Cascade)
+
+  @@index([sitterId])
+  @@index([status])
+}
+
+model Review {
+  id              String   @id @default(cuid())
+  bookingId       String   @unique
+  sitterId        String
+  parentId        String
+  parentName      String
+  parentAvatarUrl String?
+  rating          Int
+  comment         String
+  response        String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  booking Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  sitter  SitterProfile @relation(fields: [sitterId], references: [id], onDelete: Cascade)
+  parent  User          @relation("ParentReviews", fields: [parentId], references: [id], onDelete: Cascade)
+
+  @@index([sitterId])
+  @@index([parentId])
+}
+
+model Conversation {
+  id         String   @id @default(cuid())
+  bookingId  String   @unique
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  booking      Booking                   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  participants ConversationParticipant[]
+  messages     Message[]
+
+  @@index([bookingId])
+}
+
+model ConversationParticipant {
+  id             String @id @default(cuid())
+  conversationId String
+  userId         String
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+  @@index([userId])
+}
+
+model Message {
+  id             String   @id @default(cuid())
+  conversationId String
+  senderId       String
+  body           String
+  read           Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId])
+  @@index([senderId])
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  title     String
+  body      String
+  type      NotificationType @default(system)
+  read      Boolean          @default(false)
+  href      String?
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read])
+  @@index([userId, createdAt])
+}
+
+model PlatformSettings {
+  id             String         @id @default("default")
+  commissionRate Float          @default(0.15)
+  serviceFeeRate Float          @default(0.08)
+  currency       String         @default("USD")
+  payoutSchedule PayoutSchedule @default(weekly)
+  supportEmail   String         @default("support@babysitterconnect.com")
+  updatedAt      DateTime       @updatedAt
+}

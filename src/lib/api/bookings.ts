@@ -75,6 +75,29 @@ export async function getParentPayments(): Promise<Payment[]> {
   return request<Payment[]>({ url: "/payments" });
 }
 
+export interface CheckoutSessionResponse {
+  url: string;
+  sessionId: string;
+}
+
+export async function createBookingCheckout(bookingId: string): Promise<CheckoutSessionResponse> {
+  return request<CheckoutSessionResponse>({
+    url: "/payments/checkout",
+    method: "post",
+    data: { bookingId },
+  });
+}
+
+export async function confirmBookingCheckout(
+  sessionId: string,
+): Promise<{ payment: Payment; booking: Booking }> {
+  return request<{ payment: Payment; booking: Booking }>({
+    url: "/payments/checkout/confirm",
+    method: "post",
+    data: { sessionId },
+  });
+}
+
 export async function refundPayment(id: string): Promise<Payment> {
   return request<Payment>({ url: `/payments/${id}/refund`, method: "post" });
 }

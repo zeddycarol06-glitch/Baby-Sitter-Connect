@@ -349,10 +349,10 @@ export interface CreateBookingPayload {
   childIds: string[];
   notes?: string;
   address: string;
-  nameOnCard: string;
-  cardNumber: string;
-  expiry: string;
-  cvc: string;
+  nameOnCard?: string;
+  cardNumber?: string;
+  expiry?: string;
+  cvc?: string;
 }
 
 export interface CreatePaymentPayload {

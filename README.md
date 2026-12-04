@@ -204,7 +204,7 @@ Useful details while exploring:
 ### Conventions
 
 - Server components render shells/marketing pages; interactive data screens are client components using TanStack Query.
-- Live data polls only while the tab is visible: notifications every 10s, booking detail every 15s, and booking lists every 20s. New notifications appear as toasts, update the bell badge, and invalidate the related booking caches.
+- Notifications poll only while the tab is visible (every 10s). New notifications appear as toasts, update the bell badge, and invalidate the related booking caches.
 - Every query surface handles `isPending`, `isError`, and empty results.
 - Forms use Zod schemas from `src/schemas` and React Hook Form; server errors are surfaced inline.
 - No secrets or API keys are committed. Only `NEXT_PUBLIC_*` variables are used in the browser.
